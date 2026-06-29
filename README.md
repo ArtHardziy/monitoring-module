@@ -36,6 +36,10 @@ defaults.
 
 ## Annotations
 
+> 📖 **Подробные примеры на русском** (Kafka-консьюмеры, операции с БД, бизнес-метрики,
+> периодическая выгрузка состояния БД и скедулер удаления) — в
+> [`docs/EXAMPLES.ru.md`](docs/EXAMPLES.ru.md).
+
 ### `@Measured` — latency, throughput & errors from one annotation
 
 ```java
@@ -66,6 +70,8 @@ public Order placeOrder(NewOrder request) { ... }
 `#result` is the return value; each parameter is available by name (e.g. `#request`).
 Tag values are SpEL — quote literals (`'web'`), reference variables with `#`. Default
 recording is a `DistributionSummary`; use `type = COUNTER` to increment by the value.
+The annotation is **repeatable** — stack several on one method to report multiple
+business values (e.g. entities created *and* updated) from a single call.
 
 ### `@TrackAsGauge` — expose a live value
 
