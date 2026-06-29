@@ -1,0 +1,16 @@
+# Grafana data source provisioning for the monitoring-module dashboards.
+# Drop this file under Grafana's provisioning/datasources directory (or mount it
+# via docker-compose) and point PROMETHEUS_URL at your Prometheus instance.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: PROMETHEUS              # dashboards reference this uid via the ${datasource} variable
+    type: prometheus
+    access: proxy
+    url: ${PROMETHEUS_URL:-http://prometheus:9090}
+    isDefault: true
+    jsonData:
+      httpMethod: POST
+      timeInterval: 15s         # match your Prometheus scrape_interval
+    editable: true

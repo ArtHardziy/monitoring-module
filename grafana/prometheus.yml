@@ -1,0 +1,16 @@
+# Minimal Prometheus config that scrapes a Spring Boot app's Actuator endpoint.
+# Adjust `targets` to your application host(s). For host-machine apps from inside
+# Docker, use host.docker.internal.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: spring-boot
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - host.docker.internal:8080
+        labels:
+          # Fallback application label if the app doesn't set spring.application.name.
+          application: my-service

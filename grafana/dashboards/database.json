@@ -1,0 +1,94 @@
+{
+  "uid": "mon-database",
+  "title": "Monitoring Module / Database (HikariCP & JDBC)",
+  "tags": ["monitoring-module", "database", "jdbc", "hikaricp"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource", "label": "Prometheus", "type": "datasource",
+        "query": "prometheus", "current": {}, "hide": 0
+      },
+      {
+        "name": "application", "label": "Application", "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "query": "label_values(hikaricp_connections, application)",
+        "includeAll": true, "multi": true, "refresh": 2,
+        "current": { "text": "All", "value": "$__all" }
+      },
+      {
+        "name": "pool", "label": "Pool", "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "query": "label_values(hikaricp_connections{application=~\"$application\"}, pool)",
+        "includeAll": true, "multi": true, "refresh": 2,
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Connections: active / idle / pending",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(hikaricp_connections_active{application=~\"$application\", pool=~\"$pool\"}) by (pool)", "legendFormat": "active {{pool}}" },
+        { "refId": "B", "expr": "sum(hikaricp_connections_idle{application=~\"$application\", pool=~\"$pool\"}) by (pool)", "legendFormat": "idle {{pool}}" },
+        { "refId": "C", "expr": "sum(hikaricp_connections_pending{application=~\"$application\", pool=~\"$pool\"}) by (pool)", "legendFormat": "pending {{pool}}" }
+      ]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Pool size vs limits",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(hikaricp_connections{application=~\"$application\", pool=~\"$pool\"}) by (pool)", "legendFormat": "total {{pool}}" },
+        { "refId": "B", "expr": "sum(hikaricp_connections_max{application=~\"$application\", pool=~\"$pool\"}) by (pool)", "legendFormat": "max {{pool}}" },
+        { "refId": "C", "expr": "sum(hikaricp_connections_min{application=~\"$application\", pool=~\"$pool\"}) by (pool)", "legendFormat": "min {{pool}}" }
+      ]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Connection acquire time (p95)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum(rate(hikaricp_connections_acquire_seconds_bucket{application=~\"$application\", pool=~\"$pool\"}[$__rate_interval])) by (le, pool))", "legendFormat": "p95 {{pool}}" }
+      ]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Connection usage time (p95)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum(rate(hikaricp_connections_usage_seconds_bucket{application=~\"$application\", pool=~\"$pool\"}[$__rate_interval])) by (le, pool))", "legendFormat": "p95 {{pool}}" }
+      ]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Connection timeouts / creation rate",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(hikaricp_connections_timeout_total{application=~\"$application\", pool=~\"$pool\"}[$__rate_interval])) by (pool)", "legendFormat": "timeouts {{pool}}" },
+        { "refId": "B", "expr": "sum(rate(hikaricp_connections_creation_seconds_count{application=~\"$application\", pool=~\"$pool\"}[$__rate_interval])) by (pool)", "legendFormat": "created/s {{pool}}" }
+      ]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Custom repository methods (p95) — via @Measured",
+      "description": "Latency of repository/DAO methods you annotated with @Measured. Replace the metric name pattern to match your prefix.",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum(rate({__name__=~\".*repository.*_seconds_bucket\", application=~\"$application\"}[$__rate_interval])) by (le, __name__))", "legendFormat": "{{__name__}}" }
+      ]
+    }
+  ]
+}
