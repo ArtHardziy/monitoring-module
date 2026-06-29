@@ -1,0 +1,85 @@
+{
+  "uid": "mon-business",
+  "title": "Monitoring Module / Business Metrics",
+  "tags": ["monitoring-module", "business"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "description": "Generic template for metrics published via @BusinessMetric / @Counted / @Measured. Pick a metric in the dropdown; panels adapt to counters, summaries and timers.",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource", "label": "Prometheus", "type": "datasource",
+        "query": "prometheus", "current": {}, "hide": 0
+      },
+      {
+        "name": "application", "label": "Application", "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "query": "label_values(application)",
+        "includeAll": true, "multi": true, "refresh": 2,
+        "current": { "text": "All", "value": "$__all" }
+      },
+      {
+        "name": "metric", "label": "Business metric", "type": "query",
+        "description": "Counters and summaries created by @BusinessMetric/@Counted (e.g. orders_amount, orders_count_total).",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "query": "metrics(.+)",
+        "regex": "/^(?!jvm_|process_|system_|http_|hikaricp_|kafka_|spring_|jdbc_|tomcat_|logback_|executor_|disk_).+/",
+        "includeAll": false, "multi": false, "refresh": 2,
+        "current": { "text": "", "value": "" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Rate of $metric (per second)",
+      "description": "For counters: events/s. Uses the _total series when present, otherwise the raw series.",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate({__name__=~\"${metric}(_total)?\", application=~\"$application\"}[$__rate_interval]))", "legendFormat": "$metric /s" }
+      ]
+    },
+    {
+      "id": 2, "type": "stat", "title": "Cumulative $metric",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum({__name__=~\"${metric}(_total)?\", application=~\"$application\"})", "legendFormat": "total" }
+      ]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "$metric — average per event (summary)",
+      "description": "For DistributionSummary metrics: _sum / _count over the window.",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(${metric}_sum{application=~\"$application\"}[$__rate_interval])) / clamp_min(sum(rate(${metric}_count{application=~\"$application\"}[$__rate_interval])), 0.001)", "legendFormat": "avg" }
+      ]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "$metric p95 (if histogram published)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum(rate(${metric}_bucket{application=~\"$application\"}[$__rate_interval])) by (le))", "legendFormat": "p95" }
+      ]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "$metric breakdown by tag",
+      "description": "Edit the 'by (...)' clause to group by your business tag (e.g. currency, channel, tenant).",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate({__name__=~\"${metric}(_count|_total)?\", application=~\"$application\"}[$__rate_interval])) by (currency, channel, result)", "legendFormat": "{{currency}} {{channel}} {{result}}" }
+      ]
+    }
+  ]
+}

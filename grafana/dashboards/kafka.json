@@ -1,0 +1,126 @@
+{
+  "uid": "mon-kafka",
+  "title": "Monitoring Module / Kafka",
+  "tags": ["monitoring-module", "kafka", "producers", "consumers"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource", "label": "Prometheus", "type": "datasource",
+        "query": "prometheus", "current": {}, "hide": 0
+      },
+      {
+        "name": "application", "label": "Application", "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "query": "label_values(kafka_consumer_fetch_manager_records_consumed_total, application)",
+        "includeAll": true, "multi": true, "refresh": 2,
+        "current": { "text": "All", "value": "$__all" }
+      },
+      {
+        "name": "topic", "label": "Topic", "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "query": "label_values(kafka_consumer_fetch_manager_records_consumed_total{application=~\"$application\"}, topic)",
+        "includeAll": true, "multi": true, "refresh": 2,
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "row", "title": "Consumers", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }, "collapsed": false, "panels": [] },
+    {
+      "id": 2, "type": "timeseries", "title": "Records consumed rate by topic",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 1 },
+      "fieldConfig": { "defaults": { "unit": "rps" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(kafka_consumer_fetch_manager_records_consumed_total{application=~\"$application\", topic=~\"$topic\"}[$__rate_interval])) by (topic)", "legendFormat": "{{topic}}" }
+      ]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Consumer lag (records, max)",
+      "description": "Estimated records behind the log end per partition. Watch for sustained growth.",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 1 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "max(kafka_consumer_fetch_manager_records_lag{application=~\"$application\", topic=~\"$topic\"}) by (topic, client_id)", "legendFormat": "{{topic}} / {{client_id}}" }
+      ]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Consumer fetch throughput (bytes/s)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 9 },
+      "fieldConfig": { "defaults": { "unit": "Bps" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(kafka_consumer_fetch_manager_bytes_consumed_total{application=~\"$application\", topic=~\"$topic\"}[$__rate_interval])) by (topic)", "legendFormat": "{{topic}}" }
+      ]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Assigned partitions / connections",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 9 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(kafka_consumer_coordinator_assigned_partitions{application=~\"$application\"}) by (client_id)", "legendFormat": "partitions {{client_id}}" },
+        { "refId": "B", "expr": "sum(kafka_consumer_connection_count{application=~\"$application\"}) by (client_id)", "legendFormat": "connections {{client_id}}" }
+      ]
+    },
+    {
+      "id": 6, "type": "row", "title": "Listeners (Spring @KafkaListener)", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 17 }, "collapsed": false, "panels": [] },
+    {
+      "id": 7, "type": "timeseries", "title": "Listener processing rate & errors",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 18 },
+      "fieldConfig": { "defaults": { "unit": "rps" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(spring_kafka_listener_seconds_count{application=~\"$application\"}[$__rate_interval])) by (name)", "legendFormat": "{{name}}" },
+        { "refId": "B", "expr": "sum(rate(spring_kafka_listener_seconds_count{application=~\"$application\", result=\"failure\"}[$__rate_interval])) by (name)", "legendFormat": "errors {{name}}" }
+      ]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Listener processing time (p95)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 18 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum(rate(spring_kafka_listener_seconds_bucket{application=~\"$application\"}[$__rate_interval])) by (le, name))", "legendFormat": "p95 {{name}}" }
+      ]
+    },
+    {
+      "id": 9, "type": "row", "title": "Producers", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 26 }, "collapsed": false, "panels": [] },
+    {
+      "id": 10, "type": "timeseries", "title": "Records sent rate by topic",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 27 },
+      "fieldConfig": { "defaults": { "unit": "rps" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(kafka_producer_topic_record_send_total{application=~\"$application\", topic=~\"$topic\"}[$__rate_interval])) by (topic)", "legendFormat": "{{topic}}" }
+      ]
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "Producer error / retry rate",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 27 },
+      "fieldConfig": { "defaults": { "unit": "rps" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(kafka_producer_topic_record_error_total{application=~\"$application\", topic=~\"$topic\"}[$__rate_interval])) by (topic)", "legendFormat": "errors {{topic}}" },
+        { "refId": "B", "expr": "sum(rate(kafka_producer_topic_record_retry_total{application=~\"$application\", topic=~\"$topic\"}[$__rate_interval])) by (topic)", "legendFormat": "retries {{topic}}" }
+      ]
+    },
+    {
+      "id": 12, "type": "timeseries", "title": "Producer outgoing throughput & request latency",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 35 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "sum(kafka_producer_outgoing_byte_rate{application=~\"$application\"}) by (client_id)", "legendFormat": "bytes/s {{client_id}}" },
+        { "refId": "B", "expr": "avg(kafka_producer_request_latency_avg{application=~\"$application\"}) by (client_id)", "legendFormat": "req latency avg ms {{client_id}}" }
+      ]
+    }
+  ]
+}
