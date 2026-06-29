@@ -84,6 +84,17 @@ class DeclarativeMetricsTest {
     }
 
     @Test
+    void repeatedBusinessMetricsRecordSeveralValuesFromOneMethod() {
+        runner.run(ctx -> {
+            ctx.getBean(SampleService.class).handleTask();
+            MeterRegistry registry = ctx.getBean(MeterRegistry.class);
+
+            assertThat(registry.find("tasks.entities.created").counter().count()).isEqualTo(20.0d);
+            assertThat(registry.find("tasks.entities.updated").counter().count()).isEqualTo(5.0d);
+        });
+    }
+
+    @Test
     void trackAsGaugeReflectsBeanState() {
         runner.run(ctx -> {
             MeterRegistry registry = ctx.getBean(MeterRegistry.class);
@@ -120,6 +131,14 @@ class DeclarativeMetricsTest {
         @BusinessMetric(name = "orders.amount", value = "#amount", tags = {"currency", "#currency"})
         public double placeOrder(double amount, String currency) {
             return amount;
+        }
+
+        @BusinessMetric(name = "tasks.entities.created", value = "#result[0]",
+                type = BusinessMetric.MetricType.COUNTER)
+        @BusinessMetric(name = "tasks.entities.updated", value = "#result[1]",
+                type = BusinessMetric.MetricType.COUNTER)
+        public int[] handleTask() {
+            return new int[] {20, 5};
         }
 
         @TrackAsGauge("sample.queue.depth")

@@ -1,8 +1,10 @@
 package io.github.monitoring.aspect;
 
 import java.lang.reflect.Method;
+import java.util.Set;
 
 import io.github.monitoring.annotation.BusinessMetric;
+import io.github.monitoring.annotation.BusinessMetrics;
 import io.github.monitoring.annotation.Counted;
 import io.github.monitoring.annotation.Measured;
 import io.github.monitoring.support.MetricNaming;
@@ -106,11 +108,13 @@ public class DeclarativeMetricsAspect {
         }
     }
 
-    @Around("@annotation(io.github.monitoring.annotation.BusinessMetric)")
+    @Around("@annotation(io.github.monitoring.annotation.BusinessMetric) "
+            + "|| @annotation(io.github.monitoring.annotation.BusinessMetrics)")
     public Object aroundBusinessMetric(ProceedingJoinPoint pjp) throws Throwable {
         Method method = targetMethod(pjp);
-        BusinessMetric annotation = find(method, BusinessMetric.class);
-        if (annotation == null) {
+        Set<BusinessMetric> annotations = AnnotatedElementUtils.findMergedRepeatableAnnotations(
+                method, BusinessMetric.class, BusinessMetrics.class);
+        if (annotations.isEmpty()) {
             return pjp.proceed();
         }
 
@@ -123,8 +127,10 @@ public class DeclarativeMetricsAspect {
             failed = true;
             throw t;
         } finally {
-            if (!(failed && annotation.onlyOnSuccess())) {
-                recordBusiness(pjp, method, annotation, result);
+            for (BusinessMetric annotation : annotations) {
+                if (!(failed && annotation.onlyOnSuccess())) {
+                    recordBusiness(pjp, method, annotation, result);
+                }
             }
         }
     }
